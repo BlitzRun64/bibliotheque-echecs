@@ -1,4 +1,4 @@
-import { useEffect, useState , useRef} from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../supabaseClient'
 import { DndContext, useDraggable, useDroppable, useSensor, useSensors, PointerSensor } from '@dnd-kit/core'
 import html2canvas from 'html2canvas'
@@ -41,11 +41,11 @@ export default function Plan_de_Table() {
   const [professionInput, setProfessionInput] = useState('')
 
   const [placements, setPlacements] = useState([])
-  const [rechercheParticipant, setRechercheParticipant] = useState('')
 
   const [cartes, setCartes] = useState([])
   const [carteId, setCarteId] = useState(null)
-  const [carte, setCarte] = useState(null)
+  // Carte sélectionnée, déduite de la liste : pas d'état séparé à resynchroniser.
+  const carte = cartes.find((c) => c.id === carteId) || null
 
   const [nomCarteInput, setNomCarteInput] = useState('Jour 1')
   const [largeurInput, setLargeurInput] = useState(20)
@@ -67,65 +67,123 @@ export default function Plan_de_Table() {
   })
 )
 
-  useEffect(() => { chargerEvenements() }, [])
+  // --- Chargements ------------------------------------------------------------------------
+  // Chaînes de promesses mémorisées (useCallback) : les effets ci-dessous les relancent quand
+  // l'événement ou la carte change, et la règle react-hooks/set-state-in-effect est respectée
+  // (aucun setState synchrone dans un effet). Les listes sont vidées dans changerEvenement /
+  // changerCarte, au moment du choix, plutôt que dans les effets.
 
-
-  useEffect(() => {
-    setCarteId(null)
-    setCarte(null)
-    if (evenementId) chargerCartes()
-    else setCartes([])
+  const chargerCartes = useCallback(() => {
+    return supabase
+      .from('pt_map')
+      .select('*')
+      .eq('evenement_id', evenementId)
+      .order('nom')
+      .then(({ data, error }) => {
+        if (error) { setErreur(error.message); return }
+        setCartes(data || [])
+        if (data && data.length > 0) setCarteId(data[0].id)
+      })
   }, [evenementId])
 
-
-  useEffect(() => {
-    const c = cartes.find((c) => c.id === carteId)
-    setCarte(c || null)
-  }, [carteId, cartes])
-
-  useEffect(() => {
-  if (carte) chargerTables()
-  else setTables([])
-}, [carte])
-
-useEffect(() => {
-  if (evenementId) chargerParticipants()
-  else setParticipants([])
-}, [evenementId])
-
-useEffect(() => {
-  if (carte) chargerPlacements()
-  else setPlacements([])
-}, [carte, tables])
-
-useEffect(() => {
-  if (carte) chargerModeles()
-  else setModeles([])
-}, [carte])
-
-
-
-
-    async function chargerTables() {
-    setErreur(null)
-    const { data, error } = await supabase
-        .from('pt_table')
-        .select('*')
-        .eq('map_id', carte.id)
-    if (error) { setErreur(error.message); return }
-    setTables(data || [])
-    }
-
-    async function chargerParticipants() {
-        setErreur(null)
-        const { data, error } = await supabase
-          .from('pt_participant')
-          .select('*')
-          .eq('evenement_id', evenementId)
-          .order('nom')
+  const chargerParticipants = useCallback(() => {
+    return supabase
+      .from('pt_participant')
+      .select('*')
+      .eq('evenement_id', evenementId)
+      .order('nom')
+      .then(({ data, error }) => {
         if (error) { setErreur(error.message); return }
         setParticipants(data || [])
-      }
+      })
+  }, [evenementId])
+
+  const chargerTables = useCallback(() => {
+    return supabase
+      .from('pt_table')
+      .select('*')
+      .eq('map_id', carte.id)
+      .then(({ data, error }) => {
+        if (error) { setErreur(error.message); return }
+        setTables(data || [])
+      })
+  }, [carte])
+
+  const chargerPlacements = useCallback(() => {
+    const requete = tables.length === 0
+      ? Promise.resolve({ data: [], error: null })
+      : supabase
+          .from('pt_placement')
+          .select('*, pt_participant(*)')
+          .in('table_id', tables.map((t) => t.id))
+    return requete.then(({ data, error }) => {
+      if (error) { setErreur(error.message); return }
+      setPlacements(data || [])
+    })
+  }, [tables])
+
+  const chargerModeles = useCallback(() => {
+    return supabase
+      .from('pt_modele_table')
+      .select('*')
+      .eq('map_id', carte.id)
+      .order('largeur')
+      .then(({ data, error }) => {
+        if (error) { setErreur(error.message); return }
+        setModeles(data || [])
+      })
+  }, [carte])
+
+  useEffect(() => { chargerEvenements() }, [])
+
+  useEffect(() => {
+    if (evenementId) {
+      chargerCartes()
+      chargerParticipants()
+    }
+  }, [evenementId, chargerCartes, chargerParticipants])
+
+  useEffect(() => {
+    if (carte) {
+      chargerTables()
+      chargerModeles()
+    }
+  }, [carte, chargerTables, chargerModeles])
+
+  useEffect(() => {
+    if (carte) chargerPlacements()
+  }, [carte, chargerPlacements])
+
+  // Changer d'événement repart d'une sélection vide (la première carte est choisie au chargement).
+  function changerEvenement(id) {
+    setEvenementId(id)
+    setCarteId(null)
+    setCartes([])
+    setParticipants([])
+    viderCarte()
+  }
+
+  function changerCarte(id) {
+    setCarteId(id)
+    if (!id) viderCarte()
+  }
+
+  function viderCarte() {
+    setTables([])
+    setPlacements([])
+    setModeles([])
+  }
+
+  // Les champs largeur / longueur reprennent la taille de la carte quand elle change
+  // (ajustement pendant le rendu, motif recommandé par React plutôt qu'un effet).
+  const [carteDesChamps, setCarteDesChamps] = useState(null)
+  if (carte !== carteDesChamps) {
+    setCarteDesChamps(carte)
+    if (carte) {
+      setLargeurInput(carte.largeur_map)
+      setLongueurInput(carte.longueur_map)
+    }
+  }
 
   async function creerParticipant() {
     if (!prenomInput.trim() || !nomInput.trim()) return
@@ -145,18 +203,6 @@ useEffect(() => {
     setNomInput('')
     setProfessionInput('')
     setParticipants((prev) => [...prev, data].sort((a, b) => a.nom.localeCompare(b.nom)))
-  }
-
-  async function chargerPlacements() {
-    if (tables.length === 0) { setPlacements([]); return }
-    setErreur(null)
-    const idsTables = tables.map((t) => t.id)
-    const { data, error } = await supabase
-      .from('pt_placement')
-      .select('*, pt_participant(*)')
-      .in('table_id', idsTables)
-    if (error) { setErreur(error.message); return }
-    setPlacements(data || [])
   }
 
   async function assignerParticipant(tableId, participantId) {
@@ -305,7 +351,7 @@ useEffect(() => {
     if (error) { setErreur(error.message); return }
     setNouvelEvenement('')
     await chargerEvenements()
-    setEvenementId(data.id)
+    changerEvenement(data.id)
   }
 
     async function deplacerTable(id, x, y) {
@@ -354,18 +400,6 @@ useEffect(() => {
 
     
 
-  async function chargerCartes() {
-    setErreur(null)
-    const { data, error } = await supabase
-      .from('pt_map')
-      .select('*')
-      .eq('evenement_id', evenementId)
-      .order('nom')
-    if (error) { setErreur(error.message); return }
-    setCartes(data || [])
-    if (data && data.length > 0) setCarteId(data[0].id)
-  }
-
   async function creerCarte() {
     const largeur = parseInt(largeurInput, 10)
     const longueur = parseInt(longueurInput, 10)
@@ -406,16 +440,6 @@ useEffect(() => {
     setCartes((prev) => prev.map((c) => (c.id === data.id ? data : c)))
   }
 
-async function chargerModeles() {
-  setErreur(null)
-  const { data, error } = await supabase
-    .from('pt_modele_table')
-    .select('*')
-    .eq('map_id', carte.id)
-    .order('largeur')
-  if (error) { setErreur(error.message); return }
-  setModeles(data || [])
-}
 
 async function creerModele() {
   const largeur = parseInt(modeleLargeurInput, 10)
@@ -589,13 +613,6 @@ async function pivoterTable(table) {
 }
 
   useEffect(() => {
-    if (carte) {
-      setLargeurInput(carte.largeur_map)
-      setLongueurInput(carte.longueur_map)
-    }
-  }, [carte])
-
-  useEffect(() => {
   function gererClicExterieur(e) {
     if (!e.target.closest('.popover-table') && !e.target.closest('.table-draggable')) {
       setTableSelectionneeId(null)
@@ -607,7 +624,6 @@ async function pivoterTable(table) {
 
 const largeurPx = carte ? carte.largeur_map * TAILLE_CASE * zoom : 0
 const hauteurPx = carte ? carte.longueur_map * TAILLE_CASE * zoom : 0
-const tableSelectionnee = tables.find((t) => t.id === tableSelectionneeId) || null
 
   return (
      <div className="p-4 max-w-7xl mx-auto flex gap-4">
@@ -627,7 +643,7 @@ const tableSelectionnee = tables.find((t) => t.id === tableSelectionneeId) || nu
               <div className="flex flex-wrap gap-2 items-center mb-4">
                 <select
                   value={evenementId || ''}
-                  onChange={(e) => setEvenementId(e.target.value || null)}
+                  onChange={(e) => changerEvenement(e.target.value || null)}
                   className="border rounded px-2 py-1 text-sm"
                 >
                   <option value="">— Choisir un événement —</option>
@@ -659,7 +675,7 @@ const tableSelectionnee = tables.find((t) => t.id === tableSelectionneeId) || nu
                   <div className="flex flex-wrap gap-2 items-center mb-4">
                     <select
                       value={carteId || ''}
-                      onChange={(e) => setCarteId(e.target.value || null)}
+                      onChange={(e) => changerCarte(e.target.value || null)}
                       className="border rounded px-2 py-1 text-sm"
                     >
                       <option value="">— Choisir une carte —</option>

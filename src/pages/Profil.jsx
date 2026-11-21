@@ -27,35 +27,45 @@ export default function Profil() {
   const [livresEmpruntes, setLivresEmpruntes] = useState([])
   const [sectionOuverte, setSectionOuverte] = useState(null) // 'demande' | 'emprunt' | 'rendu' | null
 
-  useEffect(() => { chargerTout() }, [])
+  // Chargement déclaré dans l'effet (et non au niveau du composant) : c'est ce qu'attend la règle
+  // react-hooks/set-state-in-effect. `actif` évite de mettre à jour une page déjà quittée.
+  useEffect(() => {
+    let actif = true
 
-  async function chargerTout() {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
+    async function chargerTout() {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user || !actif) return
 
-    const { data: d } = await supabase
-      .from('demandes_emprunt')
-      .select('*, livres(titre)')
-      .eq('utilisateur_id', user.id)
-      .eq('statut', 'en_attente')
-    setDemandes(d || [])
+      const { data: d } = await supabase
+        .from('demandes_emprunt')
+        .select('*, livres(titre)')
+        .eq('utilisateur_id', user.id)
+        .eq('statut', 'en_attente')
+      if (!actif) return
+      setDemandes(d || [])
 
-    const { data: c } = await supabase
-      .from('prets')
-      .select('*, livres(*)')
-      .eq('utilisateur_id', user.id)
-      .is('date_retour', null)
-    setEnCours(c || [])
-    setLivresEmpruntes((c || []).map((p) => p.livres).filter(Boolean))
+      const { data: c } = await supabase
+        .from('prets')
+        .select('*, livres(*)')
+        .eq('utilisateur_id', user.id)
+        .is('date_retour', null)
+      if (!actif) return
+      setEnCours(c || [])
+      setLivresEmpruntes((c || []).map((p) => p.livres).filter(Boolean))
 
-    const { data: r } = await supabase
-      .from('prets')
-      .select('*, livres(titre)')
-      .eq('utilisateur_id', user.id)
-      .not('date_retour', 'is', null)
-      .order('date_retour', { ascending: false })
-    setRendus(r || [])
-  }
+      const { data: r } = await supabase
+        .from('prets')
+        .select('*, livres(titre)')
+        .eq('utilisateur_id', user.id)
+        .not('date_retour', 'is', null)
+        .order('date_retour', { ascending: false })
+      if (!actif) return
+      setRendus(r || [])
+    }
+
+    chargerTout()
+    return () => { actif = false }
+  }, [])
 
   function tempsRestant(dateLimite) {
     if (!dateLimite) return null

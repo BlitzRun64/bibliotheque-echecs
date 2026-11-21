@@ -289,6 +289,11 @@ function SectionDepartement({ departement, ouvert, onToggle, liens, estAdmin, on
                     <a href={lien.url} target="_blank" rel="noopener noreferrer" className="text-primary underline break-all">
                       {lien.titre}
                     </a>
+                    {lien.source === 'ffe' && (
+                      <span className="ml-1 rounded px-1 text-xs font-bold bg-ffe text-text-inverse" title="Importé automatiquement du site FFE">
+                        FFE
+                      </span>
+                    )}
                     {lien.date_debut && lien.date_fin && (
                       <span className="text-text-muted">
                         {' · '}
@@ -312,7 +317,7 @@ function SectionDepartement({ departement, ouvert, onToggle, liens, estAdmin, on
                       </button>
                       <button
                         type="button"
-                        onClick={() => onSupprimerLien(lien.id)}
+                        onClick={() => onSupprimerLien(lien)}
                         className="btn btn-danger btn-sm btn-icone"
                         aria-label={`Supprimer le lien ${lien.titre}`}
                         title="Supprimer"
@@ -395,7 +400,8 @@ export default function Tournois() {
       .from('liens_tournois')
       .select('*')
       .order('created_at')
-      .then(({ data }) => setLiens(data || []))
+      // Filtré ici plutôt qu'en SQL : la page marche encore tant que la colonne masque n'existe pas.
+      .then(({ data }) => setLiens((data || []).filter((l) => !l.masque)))
   }
 
   useEffect(() => {
@@ -417,8 +423,10 @@ export default function Tournois() {
     return null
   }
 
-  async function supprimerLien(id) {
-    await supabase.from('liens_tournois').delete().eq('id', id)
+  // Un tournoi importé de la FFE est masqué, pas effacé : sinon le scraping le réimporterait la nuit suivante.
+  async function supprimerLien(lien) {
+    const requete = supabase.from('liens_tournois')
+    await (lien.source === 'ffe' ? requete.update({ masque: true }) : requete.delete()).eq('id', lien.id)
     chargerLiens()
   }
 

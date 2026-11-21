@@ -23,3 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 .gitignore
+# Secrets : un seul fichier, .env.local, jamais committé (modèle versionné : .env.example)
+.env
+.env.*
+!.env.example
