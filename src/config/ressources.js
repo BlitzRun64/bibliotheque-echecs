@@ -30,7 +30,7 @@ export const CATEGORIES = [
     id: 'sites',
     libelle: 'Sites',
     couleur: 'sites',
-    image: '/image/ressources/sites.svg',
+    image: '/image/ressources/sites-globe.svg',
     description: "Les sites utiles du club : jouer en ligne, s'entraîner, suivre les classements.",
   },
   {

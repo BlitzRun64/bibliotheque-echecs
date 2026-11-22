@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Sites">
+  <defs>
+    <!-- Fond ivoire légèrement lumineux au centre -->
+    <radialGradient id="fond" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e6e1d3"/>
+    </radialGradient>
+    <!-- Damier du globe : cases ivoire et vertes du club -->
+    <pattern id="damier" width="38" height="38" patternUnits="userSpaceOnUse" x="14" y="6">
+      <rect width="38" height="38" fill="#ebe8df"/>
+      <rect width="19" height="19" fill="#0f5c22"/>
+      <rect x="19" y="19" width="19" height="19" fill="#0f5c22"/>
+    </pattern>
+    <!-- Ombrage sphérique : reflet en haut à gauche, ombre en bas à droite -->
+    <radialGradient id="relief" cx="34%" cy="30%" r="78%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="0.3" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.62" stop-color="#04260c" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#04260c" stop-opacity="0.85"/>
+    </radialGradient>
+    <linearGradient id="or" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2c76a"/>
+      <stop offset="0.5" stop-color="#cb7b10"/>
+      <stop offset="1" stop-color="#8a5a1c"/>
+    </linearGradient>
+    <radialGradient id="perle" cx="35%" cy="30%" r="70%">
+      <stop offset="0" stop-color="#fff3d1"/>
+      <stop offset="0.45" stop-color="#e0a13a"/>
+      <stop offset="1" stop-color="#8a5a1c"/>
+    </radialGradient>
+    <clipPath id="sphere"><circle cx="128" cy="120" r="76"/></clipPath>
+    <!-- Moitié avant de l'orbite (dans le repère tourné) -->
+    <clipPath id="avant" clipPathUnits="userSpaceOnUse"><rect x="0" y="120" width="256" height="140"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" rx="40" fill="url(#fond)"/>
+
+  <!-- Ombre portée -->
+  <ellipse cx="128" cy="216" rx="62" ry="8" fill="#0d0d0d" opacity="0.13"/>
+
+  <!-- Orbite, moitié arrière + perle -->
+  <g transform="rotate(-18 128 120)">
+    <ellipse cx="128" cy="120" rx="106" ry="30" fill="none" stroke="url(#or)" stroke-width="5" opacity="0.55"/>
+    <circle cx="30" cy="110" r="9" fill="url(#perle)"/>
+  </g>
+
+  <!-- Globe en damier -->
+  <g clip-path="url(#sphere)">
+    <rect x="40" y="32" width="176" height="176" fill="url(#damier)"/>
+    <!-- Méridiens et parallèles pour l'arrondi -->
+    <g fill="none" stroke="#04260c" stroke-opacity="0.35" stroke-width="2.5">
+      <ellipse cx="128" cy="120" rx="30" ry="76"/>
+      <ellipse cx="128" cy="120" rx="58" ry="76"/>
+      <line x1="128" y1="44" x2="128" y2="196"/>
+      <ellipse cx="128" cy="120" rx="76" ry="22"/>
+      <ellipse cx="128" cy="120" rx="76" ry="48"/>
+    </g>
+    <circle cx="128" cy="120" r="76" fill="url(#relief)"/>
+  </g>
+  <circle cx="128" cy="120" r="76" fill="none" stroke="#073b14" stroke-width="5"/>
+  <!-- Petit reflet brillant -->
+  <ellipse cx="98" cy="82" rx="16" ry="9" fill="#ffffff" opacity="0.55" transform="rotate(-35 98 82)"/>
+
+  <!-- Orbite, moitié avant -->
+  <g transform="rotate(-18 128 120)">
+    <ellipse cx="128" cy="120" rx="106" ry="30" fill="none" stroke="url(#or)" stroke-width="6" clip-path="url(#avant)"/>
+  </g>
+
+  <!-- Étincelles -->
+  <path d="M206 44 L210 56 L222 60 L210 64 L206 76 L202 64 L190 60 L202 56 Z" fill="url(#or)"/>
+  <path d="M46 186 L48.5 193.5 L56 196 L48.5 198.5 L46 206 L43.5 198.5 L36 196 L43.5 193.5 Z" fill="url(#or)"/>
+
+  <!-- Curseur de souris : le « web » -->
+  <path transform="translate(168 150) scale(1.35)"
+        d="M0 0 L0 34 L9 26 L15 40 L21 37 L15 24 L27 24 Z"
+        fill="#0d0d0d" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+</svg>
