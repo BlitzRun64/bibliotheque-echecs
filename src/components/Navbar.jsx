@@ -7,6 +7,17 @@ import IconeDeroulement from './IconeDeroulement'
 import { CATEGORIES, cheminCategorie } from '../config/ressources'
 import { MESSAGES_MISE_A_JOUR, verifierMiseAJour } from '../miseAJourPwa'
 
+// Étapes de la cloche de messagerie : 0 = état normal ; après un clic sans rien de nouveau,
+// les étapes suivantes défilent toutes les 5 s et la dernière reste affichée jusqu'au
+// prochain message. La planche contient 2 cloches empilées : object-position choisit
+// celle du haut ou celle du bas.
+const ETAPES_CLOCHE = [
+  { src: '/image/Boutons/Messagerie/cloche-rien.png', position: 'center' },
+  { src: '/image/Boutons/Messagerie/cloche.png', position: 'center' },
+  { src: '/image/Boutons/Messagerie/cloche-planche.png', position: '0 0' },
+  { src: '/image/Boutons/Messagerie/cloche-planche.png', position: '0 100%' },
+]
+
 export default function Navbar() {
   const { utilisateur, profil, estAdmin, chargement: chargementProfil } = useProfil()
   const [demandes, setDemandes] = useState([])
@@ -24,6 +35,9 @@ export default function Navbar() {
   const [MenuPlaylistOuverte, setMenuPlaylistOuverte] = useState(false)
   const [etatMiseAJour, setEtatMiseAJour] = useState('')
   const [verificationEnCours, setVerificationEnCours] = useState(false)
+  // Animation de la cloche après un clic sur une messagerie vide (voir ETAPES_CLOCHE).
+  const [etapeCloche, setEtapeCloche] = useState(0)
+  const minuterieCloche = useRef(null)
 
   // ----- Chargement des données -----
 
@@ -82,6 +96,32 @@ export default function Navbar() {
     document.addEventListener('mousedown', gererClicExterieur)
     return () => document.removeEventListener('mousedown', gererClicExterieur)
   }, [])
+
+  useEffect(() => () => clearTimeout(minuterieCloche.current), [])
+
+  const nbMessages = demandes.length + notifications.length
+  // Dès qu'un message arrive, la cloche revient à l'état normal.
+  const etapeAffichee = nbMessages > 0 ? 0 : etapeCloche
+
+  function cliquerMessagerie() {
+    const ouverture = !menuDemandesOuvert
+    setMenuDemandesOuvert(ouverture)
+    if (!ouverture) return
+    marquerNotifsLues()
+    if (nbMessages > 0) {
+      clearTimeout(minuterieCloche.current)
+      setEtapeCloche(0)
+      return
+    }
+    // Animation déjà lancée ou terminée : on n'y touche pas.
+    if (etapeCloche !== 0) return
+    const passerA = (etape) => {
+      setEtapeCloche(etape)
+      if (etape === ETAPES_CLOCHE.length - 1) return
+      minuterieCloche.current = setTimeout(() => passerA(etape + 1), 5000)
+    }
+    passerA(1)
+  }
 
   async function deconnexion() {
     await supabase.auth.signOut()
@@ -266,11 +306,18 @@ export default function Navbar() {
             <div className="relative" ref={refDemandes}>
               <button
                 type="button"
-                onClick={() => { setMenuDemandesOuvert(!menuDemandesOuvert); if (!menuDemandesOuvert) marquerNotifsLues() }}
-                className="relative text-xl leading-none"
+                onClick={cliquerMessagerie}
+                className="relative block leading-none"
                 aria-label="Notifications"
               >
-                📬
+                <img
+                  src={ETAPES_CLOCHE[etapeAffichee].src}
+                  alt=""
+                  width={24}
+                  height={24}
+                  className="block h-6 w-6 object-cover [image-rendering:pixelated]"
+                  style={{ objectPosition: ETAPES_CLOCHE[etapeAffichee].position }}
+                />
                 {(demandes.length + notifications.length) > 0 && (
                   <span className="absolute -top-2 -right-2 bg-danger text-text-inverse text-xs rounded-full w-5 h-5 flex items-center justify-center">
                     {demandes.length + notifications.length}
@@ -306,11 +353,11 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={() => setMenuProfilOuvert(!menuProfilOuvert)}
-                className="text-sm text-nav-text flex items-center gap-1"
+                className="bouton-profil text-sm text-nav-text flex items-center gap-1"
                 aria-expanded={menuProfilOuvert}
               >
                 {profil?.nom || '...'}
-                <IconeDeroulement ouvert={menuProfilOuvert} taille={24} />
+                <span aria-hidden="true" className="icone-profil" />
               </button>
               {menuProfilOuvert && (
                 <div className="absolute right-0 mt-2 w-60 bg-surface text-text border border-secondary-light rounded-lg shadow-carte-survol z-50 overflow-hidden">

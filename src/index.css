@@ -261,6 +261,23 @@
     background-position-x: 100%;
   }
 
+  /* Bouton du menu profil (barre de navigation) : planche de 2 images de 32 px,
+     icône blanche en haut, noire en bas. Blanche au survol, au clic et menu ouvert. */
+  .icone-profil {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    background: url('/image/Boutons/Profil/profil.png') 0 100% / 100% 200% no-repeat;
+    image-rendering: pixelated;
+  }
+  .bouton-profil:hover .icone-profil,
+  .bouton-profil:active .icone-profil,
+  .bouton-profil:focus-visible .icone-profil,
+  .bouton-profil[aria-expanded="true"] .icone-profil {
+    background-position-y: 0;
+  }
+
   /* Champs de formulaire */
   .champ {
     @apply w-full bg-surface border border-secondary-light rounded-lg px-3 py-2 text-sm text-text placeholder-text-muted outline-none;

@@ -4,6 +4,8 @@ import BandeauTitre from '../components/BandeauTitre'
 // Informations à compléter par le club. Tant qu'une valeur commence par « [À COMPLÉTER », elle
 // s'affiche surlignée sur la page pour qu'on ne l'oublie pas.
 // ============================================================================================
+
+
 const CLUB = {
   nom: "Club d'échecs d'Orbec",
   contact: 'fabien.gervais17@laposte.net',
@@ -27,6 +29,8 @@ function Section({ titre, children }) {
 
 export default function MentionsLegales() {
   return (
+
+   
     <div className="bg-bg min-h-screen">
       <div className="max-w-4xl mx-auto p-4">
         <BandeauTitre titre="Mentions légales" />
@@ -42,6 +46,8 @@ export default function MentionsLegales() {
 
           </p>
         </Section>
+
+  
 
         <Section titre="Hébergement">
           <p>
@@ -139,9 +145,13 @@ export default function MentionsLegales() {
             club n'est pas responsable de leur contenu.
           </p>
         </Section>
-
+         
         <p className="text-center text-xs text-text-inverse/60 mt-2">Dernière mise à jour : {CLUB.miseAJour}</p>
       </div>
     </div>
   )
 }
+
+
+
+
