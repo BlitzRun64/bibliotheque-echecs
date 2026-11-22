@@ -27,3 +27,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
+*.sql
+# Dossier Supabase (SQL, RLS, Edge Functions) : gardé en local uniquement
+supabase/
