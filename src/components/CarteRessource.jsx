@@ -2,6 +2,7 @@
 // description dépliable. La description est affichée en texte simple, jamais injectée en HTML.
 // La couleur de la catégorie vient de la variable CSS --couleur-categorie posée par SectionRessource.
 import { useId, useState } from 'react'
+import IconeDeroulement from './IconeDeroulement'
 
 /** @typedef {import('../types/ressources').Ressource} Ressource */
 
@@ -75,7 +76,7 @@ export default function CarteRessource({ ressource, estAdmin, onModifier, onSupp
               onClick={() => setOuvert((valeur) => !valeur)}
             >
               {ouvert ? 'Réduire' : 'Voir la description'}
-              <span aria-hidden="true" className={`transition-transform ${ouvert ? 'rotate-180' : ''}`}>▾</span>
+              <IconeDeroulement ouvert={ouvert} taille={24} />
             </button>
             <div id={idDescription} className="pliable" data-ouvert={ouvert} aria-hidden={!ouvert}>
               <div>

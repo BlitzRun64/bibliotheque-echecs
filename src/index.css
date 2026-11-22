@@ -245,6 +245,22 @@
     min-height: 0;
   }
 
+  /* Bouton plier/déplier (composant IconeDeroulement) : planche de 4 images, livre fermé -> ouvert.
+     steps(3) affiche chaque image intermédiaire 70 ms, dans un sens comme dans l'autre. */
+  .icone-deroulement {
+    display: inline-block;
+    flex-shrink: 0;
+    width: var(--taille, 28px);
+    height: var(--taille, 28px);
+    background: url('/image/Boutons/Deroulement/deroulement.png') 0% 0 / 400% 100% no-repeat;
+    transition: background-position 210ms steps(3);
+  }
+  .icone-deroulement[data-ouvert="true"],
+  .group:hover .icone-deroulement-survol,
+  .group:focus-within .icone-deroulement-survol {
+    background-position-x: 100%;
+  }
+
   /* Champs de formulaire */
   .champ {
     @apply w-full bg-surface border border-secondary-light rounded-lg px-3 py-2 text-sm text-text placeholder-text-muted outline-none;
@@ -263,7 +279,8 @@
 @media (prefers-reduced-motion: reduce) {
   .btn,
   .carte-ressource,
-  .pliable {
+  .pliable,
+  .icone-deroulement {
     transition: none;
   }
 }

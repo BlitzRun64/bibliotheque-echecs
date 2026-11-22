@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import BandeauTitre from '../components/BandeauTitre'
+import IconeDeroulement from '../components/IconeDeroulement'
 import { useProfil } from '../useProfil'
 
 // Un bloc par département : blason (lien vers la FFE), compteur de liens, liste dépliable.
@@ -253,7 +254,7 @@ function SectionDepartement({ departement, ouvert, onToggle, liens, estAdmin, on
           className="flex-1 flex items-center justify-between gap-2 text-left min-w-0"
         >
           <span className="font-semibold text-text-inverse truncate">{departement.nom}</span>
-          <span aria-hidden="true" className={`transition-transform text-text-inverse/70 ${ouvert ? 'rotate-90' : ''}`}>▶</span>
+          <IconeDeroulement ouvert={ouvert} />
         </button>
       </div>
 
@@ -358,7 +359,7 @@ function SectionRegion({ region, liens, children }) {
         <span className="text-xl font-bold">{region.nom}</span>
         <span className="flex items-center gap-2 text-sm text-text-inverse/80">
           {ouvert ? 'Replier' : 'Déplier'}
-          <span aria-hidden="true" className={`transition-transform ${ouvert ? 'rotate-90' : ''}`}>▶</span>
+          <IconeDeroulement ouvert={ouvert} taille={32} />
         </span>
       </button>
 

@@ -34,9 +34,12 @@ export default function MentionsLegales() {
         <Section titre="Éditeur du site">
           <p>
             Ce site est édité par Fabien Gervais .<br />
+            Inspirations Philosophiques de Sebastien Carion !!! <br />
+
             
             
             Contact : <Valeur>{CLUB.contact}</Valeur>
+
           </p>
         </Section>
 

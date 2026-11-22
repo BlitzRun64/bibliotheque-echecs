@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
+import IconeDeroulement from '../components/IconeDeroulement'
 
 function SectionRepliable({ titre, count, couleurBandeau, couleurContenu, ouvert, onToggle, children }) {
   return (
@@ -9,7 +10,7 @@ function SectionRepliable({ titre, count, couleurBandeau, couleurContenu, ouvert
         className={`w-full flex items-center justify-between px-4 py-3 ${couleurBandeau} text-white font-medium`}
       >
         <span>{titre} {count > 0 && `(${count})`}</span>
-        <span className={`transition-transform ${ouvert ? 'rotate-90' : ''}`}>▶</span>
+        <IconeDeroulement ouvert={ouvert} />
       </button>
       {ouvert && (
         <div className={`p-4 ${couleurContenu}`}>

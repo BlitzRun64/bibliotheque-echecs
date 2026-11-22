@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useProfil } from '../useProfil'
+import IconeDeroulement from './IconeDeroulement'
 import { CATEGORIES, cheminCategorie } from '../config/ressources'
 import { MESSAGES_MISE_A_JOUR, verifierMiseAJour } from '../miseAJourPwa'
 
@@ -187,7 +188,7 @@ export default function Navbar() {
                     aria-haspopup="menu"
                   >
                     {o.label}
-                    <span aria-hidden="true" className="text-xs">▾</span>
+                    <IconeDeroulement survol taille={24} />
                   </Link>
                   <div className="absolute left-0 top-full pt-2 hidden group-hover:block group-focus-within:block z-50">
                     <div className="w-56 rounded-lg bg-black text-white shadow-carte-survol border border-white/15 overflow-hidden py-1">
@@ -237,10 +238,12 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setMenuPlaylistOuverte(!MenuPlaylistOuverte)}
-              className="text-sm text-nav-text opacity-70"
+              className="text-sm text-nav-text inline-flex items-center"
               title="Voir la playlist"
+              aria-label="Voir la playlist"
+              aria-expanded={MenuPlaylistOuverte}
             >
-              ▾
+              <IconeDeroulement ouvert={MenuPlaylistOuverte} taille={24} />
             </button>
           )}
 
@@ -306,7 +309,8 @@ export default function Navbar() {
                 className="text-sm text-nav-text flex items-center gap-1"
                 aria-expanded={menuProfilOuvert}
               >
-                {profil?.nom || '...'} ▾
+                {profil?.nom || '...'}
+                <IconeDeroulement ouvert={menuProfilOuvert} taille={24} />
               </button>
               {menuProfilOuvert && (
                 <div className="absolute right-0 mt-2 w-60 bg-surface text-text border border-secondary-light rounded-lg shadow-carte-survol z-50 overflow-hidden">
