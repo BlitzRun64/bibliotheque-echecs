@@ -16,14 +16,14 @@ function nomDeDomaine(lien) {
 
 /**
  * @param {{
- *   ressource: Ressource, estAdmin: boolean,
+ *   ressource: Ressource, peutModifier: boolean,
  *   onModifier: (r: Ressource) => void, onSupprimer: (r: Ressource) => void,
  *   dossiers?: import('../types/ressources').DossierRessource[],
  *   onDeplacer?: (r: Ressource, dossierId: number | null) => void,
  *   poignee?: import('react').ReactNode
  * }} props
  */
-export default function CarteRessource({ ressource, estAdmin, onModifier, onSupprimer, dossiers = [], onDeplacer, poignee }) {
+export default function CarteRessource({ ressource, peutModifier, onModifier, onSupprimer, dossiers = [], onDeplacer, poignee }) {
   const [ouvert, setOuvert] = useState(false)
   const idDescription = useId()
   const idDossier = useId()
@@ -86,7 +86,7 @@ export default function CarteRessource({ ressource, estAdmin, onModifier, onSupp
           </>
         )}
 
-        {estAdmin && (
+        {peutModifier && (
           <div className="flex flex-wrap gap-2 mt-3">
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => onModifier(ressource)}>
               ✏️ Modifier

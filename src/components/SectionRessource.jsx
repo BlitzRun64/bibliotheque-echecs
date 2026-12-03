@@ -1,5 +1,5 @@
 // Page d'une catégorie de ressources : titre illustré, dossiers, liste des fiches et, pour les
-// administrateurs, ajout / modification / suppression, dossiers (créer, renommer, supprimer,
+// comptes qui ont le droit d'écriture sur la catégorie (src/droits.js), ajout / modification / suppression, dossiers (créer, renommer, supprimer,
 // ranger, sortir) et ordre d'affichage par glisser-déposer (poignée ⠿).
 // Même structure pour les quatre catégories : seule la couleur change (variable CSS --couleur-categorie).
 // Le dossier ouvert est dans l'URL (?dossier=<id>) : le bouton « retour » du navigateur le referme.
@@ -15,6 +15,8 @@ import { ElementTriable, ZoneDepot } from './Triable'
 import { detecterCollision } from './detecterCollision'
 import { IMAGE_DOSSIER } from '../config/ressources'
 import { useProfil } from '../useProfil'
+import { ongletRessource } from '../droits'
+import AccesRefuse from './AccesRefuse'
 import {
   ajouterDossier,
   ajouterRessource,
@@ -69,7 +71,8 @@ function FormulaireNom({ initial = '', libelle, onValider, onAnnuler }) {
 
 /** @param {{ categorie: import('../config/ressources').ConfigCategorie }} props */
 export default function SectionRessource({ categorie }) {
-  const { estAdmin } = useProfil()
+  const { peut, chargement: chargementProfil } = useProfil()
+  const peutModifier = peut(ongletRessource(categorie.id), 'ecriture')
   const [ressources, setRessources] = useState([])
   const [dossiers, setDossiers] = useState([])
   const [chargement, setChargement] = useState(true)
@@ -113,8 +116,8 @@ export default function SectionRessource({ categorie }) {
   // Les visiteurs ne voient pas les dossiers vides ; les administrateurs, si (pour les remplir).
   const dossiersVisibles = idDossierOuvert
     ? []
-    : dossiers.filter((d) => estAdmin || ressources.some(dansDossier(d.id)))
-  const glisserActif = estAdmin && formulaire === null
+    : dossiers.filter((d) => peutModifier || ressources.some(dansDossier(d.id)))
+  const glisserActif = peutModifier && formulaire === null
 
   function ouvrirDossier(id) {
     setFormulaire(null)
@@ -276,7 +279,7 @@ export default function SectionRessource({ categorie }) {
         {({ poignee }) => (
           <CarteRessource
             ressource={ressource}
-            estAdmin={estAdmin}
+            peutModifier={peutModifier}
             onModifier={setFormulaire}
             onSupprimer={supprimer}
             dossiers={dossiers}
@@ -287,6 +290,8 @@ export default function SectionRessource({ categorie }) {
       </ElementTriable>
     ),
   )
+
+  if (!chargementProfil && !peut(ongletRessource(categorie.id))) return <AccesRefuse titre={categorie.libelle} />
 
   return (
     <div className="bg-bg min-h-screen">
@@ -310,7 +315,7 @@ export default function SectionRessource({ categorie }) {
             ) : (
               <>
                 <h2 className="font-display text-2xl font-bold text-text-inverse">{dossierOuvert.nom}</h2>
-                {estAdmin && (
+                {peutModifier && (
                   <span className="flex gap-2">
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSaisieDossier('renommer')}>
                       ✏️ Renommer
@@ -325,7 +330,7 @@ export default function SectionRessource({ categorie }) {
           </div>
         )}
 
-        {estAdmin && formulaire === null && (
+        {peutModifier && formulaire === null && (
           <div className="mb-6 flex flex-wrap justify-end gap-2">
             {!dossierOuvert &&
               (saisieDossier === 'nouveau' ? (
@@ -341,7 +346,7 @@ export default function SectionRessource({ categorie }) {
           </div>
         )}
 
-        {estAdmin && formulaire === 'ajout' && (
+        {peutModifier && formulaire === 'ajout' && (
           <div className="mb-6">
             <FormulaireRessource
               key="ajout"
@@ -414,7 +419,7 @@ export default function SectionRessource({ categorie }) {
           </DndContext>
         )}
 
-        {estAdmin && !chargement && !erreur && (
+        {peutModifier && !chargement && !erreur && (
           <p className="mt-4 text-sm text-text-inverse/60">
             Astuce : la poignée ⠿ déplace une fiche ou un dossier. Lâchez une fiche sur un dossier pour l'y ranger.
           </p>

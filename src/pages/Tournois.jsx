@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient'
 import BandeauTitre from '../components/BandeauTitre'
 import IconeDeroulement from '../components/IconeDeroulement'
 import { useProfil } from '../useProfil'
+import AccesRefuse from '../components/AccesRefuse'
 
 // Un bloc par département : blason (lien vers la FFE), compteur de liens, liste dépliable.
 const DEPARTEMENTS = [
@@ -222,7 +223,7 @@ function FormulaireLien({ initial, onValider, onAnnuler }) {
   )
 }
 
-function SectionDepartement({ departement, ouvert, onToggle, liens, estAdmin, onAjoutLien, onModifierLien, onSupprimerLien }) {
+function SectionDepartement({ departement, ouvert, onToggle, liens, peutModifier, onAjoutLien, onModifierLien, onSupprimerLien }) {
   const [enEdition, setEnEdition] = useState(null)
 
   return (
@@ -305,7 +306,7 @@ function SectionDepartement({ departement, ouvert, onToggle, liens, estAdmin, on
                       </span>
                     )}
                   </span>
-                  {estAdmin && (
+                  {peutModifier && (
                     <span className="flex gap-1 shrink-0">
                       <button
                         type="button"
@@ -332,7 +333,7 @@ function SectionDepartement({ departement, ouvert, onToggle, liens, estAdmin, on
             )}
           </ul>
 
-          {estAdmin && (
+          {peutModifier && (
             <FormulaireLien initial={FORMULAIRE_VIDE} onValider={(champs) => onAjoutLien(departement.id, champs)} />
           )}
         </div>
@@ -394,7 +395,8 @@ function SectionRegion({ region, liens, children }) {
 export default function Tournois() {
   const [liens, setLiens] = useState([])
   const [sectionOuverte, setSectionOuverte] = useState(null)
-  const { estAdmin } = useProfil()
+  const { peut, chargement: chargementProfil } = useProfil()
+  const peutModifier = peut('tournois', 'ecriture')
 
   function chargerLiens() {
     return supabase
@@ -438,7 +440,7 @@ export default function Tournois() {
       ouvert={sectionOuverte === dep.id}
       onToggle={() => setSectionOuverte(sectionOuverte === dep.id ? null : dep.id)}
       liens={liens.filter((l) => l.departement === dep.id)}
-      estAdmin={estAdmin}
+      peutModifier={peutModifier}
       onAjoutLien={ajouterLien}
       onModifierLien={modifierLien}
       onSupprimerLien={supprimerLien}
@@ -447,6 +449,8 @@ export default function Tournois() {
 
   const departementsRegionaux = REGIONS.flatMap((r) => r.departements)
   const departementsSeuls = DEPARTEMENTS.filter((d) => !departementsRegionaux.includes(d.id))
+
+  if (!chargementProfil && !peut('tournois')) return <AccesRefuse titre="Tournois" />
 
   return (
     <div className="bg-bg min-h-screen">

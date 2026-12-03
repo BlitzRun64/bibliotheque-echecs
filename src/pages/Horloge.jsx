@@ -1,10 +1,12 @@
 // src/pages/Horloge.jsx
 // Onglet Horloge : l'heure en haut, puis une section par événement avec son compte à rebours.
 // Les événements sont dans la table Supabase "evenements" (voir supabase/evenements.sql).
-// Seuls les administrateurs voient et utilisent les boutons d'ajout / modification / suppression.
+// Les boutons d'ajout / modification / suppression suivent le droit « Événements » en écriture (src/droits.js).
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { Horloge as HorlogePixel, CompteARebours } from '../components/PixelHorloge'
+import AccesRefuse from '../components/AccesRefuse'
+import { useProfil } from '../useProfil'
 
 const deux = (n) => String(n).padStart(2, '0')
 
@@ -68,7 +70,7 @@ function FormulaireEvenement({ initial, onValider, onAnnuler, libelle }) {
   )
 }
 
-function SectionEvenement({ evenement, estAdmin, onModifier, onSupprimer }) {
+function SectionEvenement({ evenement, peutModifier, onModifier, onSupprimer }) {
   const [enEdition, setEnEdition] = useState(false)
   const [maintenant, setMaintenant] = useState(() => Date.now())
   const termine = new Date(evenement.date_cible).getTime() <= maintenant
@@ -87,7 +89,7 @@ function SectionEvenement({ evenement, estAdmin, onModifier, onSupprimer }) {
           <h2 className="text-white font-display font-semibold text-xl">{evenement.nom}</h2>
           <p className="text-white/70 text-sm first-letter:uppercase">{dateLisible(evenement.date_cible)}</p>
         </div>
-        {estAdmin && !enEdition && (
+        {peutModifier && !enEdition && (
           <div className="flex gap-2">
             <button
               onClick={() => setEnEdition(true)}
@@ -132,32 +134,26 @@ function SectionEvenement({ evenement, estAdmin, onModifier, onSupprimer }) {
 }
 
 export default function Horloge() {
-  const [profil, setProfil] = useState(null)
+  const { peut, chargement: chargementProfil } = useProfil()
   const [evenements, setEvenements] = useState([])
   const [chargement, setChargement] = useState(true)
   const [ajoutOuvert, setAjoutOuvert] = useState(false)
-  const estAdmin = !!profil?.est_admin
+  const peutModifier = peut('evenements', 'ecriture')
 
   useEffect(() => {
-    chargerProfil()
     chargerEvenements()
   }, [])
 
-  async function chargerProfil() {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-    const { data } = await supabase.from('profils').select('*').eq('id', user.id).single()
-    setProfil(data)
-  }
-
-  async function chargerEvenements() {
-    const { data, error } = await supabase
+  function chargerEvenements() {
+    return supabase
       .from('evenements')
       .select('*')
       .order('date_cible', { ascending: true })
-    if (error) console.error('Erreur lors du chargement des événements :', error)
-    setEvenements(data || [])
-    setChargement(false)
+      .then(({ data, error }) => {
+        if (error) console.error('Erreur lors du chargement des événements :', error)
+        setEvenements(data || [])
+        setChargement(false)
+      })
   }
 
   // Chaque action renvoie un message d'erreur, ou rien si tout s'est bien passé.
@@ -180,6 +176,8 @@ export default function Horloge() {
     chargerEvenements()
   }
 
+  if (!chargementProfil && !peut('evenements')) return <AccesRefuse titre="Événements" />
+
   return (
     <div className="bg-black min-h-screen">
       <div className="bg-[#073b14] w-full flex justify-center py-6 px-4">
@@ -194,7 +192,7 @@ export default function Horloge() {
           </h1>
         </div>
 
-        {estAdmin && (
+        {peutModifier && (
           <div className="mb-6">
             {ajoutOuvert ? (
               <div className="bg-[#073b14] rounded-lg p-4">
@@ -220,7 +218,7 @@ export default function Horloge() {
             <SectionEvenement
               key={ev.id}
               evenement={ev}
-              estAdmin={estAdmin}
+              peutModifier={peutModifier}
               onModifier={modifier}
               onSupprimer={supprimer}
             />

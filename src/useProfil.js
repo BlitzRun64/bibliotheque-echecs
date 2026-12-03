@@ -1,42 +1,21 @@
-// Utilisateur connecté (auth) et son profil (table profils), avec le drapeau administrateur.
-// Suit les connexions / déconnexions pour rester à jour sans rechargement.
-import { useEffect, useState } from 'react'
-import { supabase } from './supabaseClient'
+// Utilisateur connecté, son profil (table profils), son statut (admin, président, membre…) et ses
+// droits sur chaque onglet. Chargés une seule fois pour tout le site par <ProfilProvider> (App.jsx)
+// et tenus à jour lors des connexions / déconnexions.
+import { createContext, useContext } from 'react'
 
+export const ContexteProfil = createContext(null)
+
+/**
+ * @returns {{
+ *   utilisateur: object | null, profil: object | null,
+ *   role: import('./droits').Role, estAdmin: boolean, gereMembres: boolean,
+ *   peut: (onglet: string, niveau?: 'lecture' | 'ecriture') => boolean,
+ *   droits: Record<string, Record<string, import('./droits').Niveau>>,
+ *   chargement: boolean, recharger: () => void, actualisation: number,
+ * }}
+ */
 export function useProfil() {
-  const [utilisateur, setUtilisateur] = useState(null)
-  const [profil, setProfil] = useState(null)
-  const [chargement, setChargement] = useState(true)
-
-  useEffect(() => {
-    let actif = true
-
-    async function charger() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!actif) return
-      if (!user) {
-        setUtilisateur(null)
-        setProfil(null)
-        setChargement(false)
-        return
-      }
-      const { data } = await supabase.from('profils').select('*').eq('id', user.id).single()
-      if (!actif) return
-      setUtilisateur(user)
-      setProfil(data ?? null)
-      setChargement(false)
-    }
-
-    charger()
-    // Différé d'un tick : appeler Supabase directement dans ce callback peut bloquer le verrou d'authentification.
-    const { data: listener } = supabase.auth.onAuthStateChange(() => {
-      setTimeout(() => { if (actif) charger() }, 0)
-    })
-    return () => {
-      actif = false
-      listener.subscription.unsubscribe()
-    }
-  }, [])
-
-  return { utilisateur, profil, estAdmin: !!profil?.est_admin, chargement }
+  const contexte = useContext(ContexteProfil)
+  if (!contexte) throw new Error('useProfil doit être utilisé sous <ProfilProvider>.')
+  return contexte
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import BandeauTitre from '../components/BandeauTitre'
 import { useProfil } from '../useProfil'
+import AccesRefuse from '../components/AccesRefuse'
 
 export default function Bibliotheque() {
   const [livres, setLivres] = useState([])
@@ -12,7 +13,7 @@ export default function Bibliotheque() {
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
   const [imageAgrandie, setImageAgrandie] = useState(null)
-  const { utilisateur, profil } = useProfil() // utilisateur null = pas connecté
+  const { utilisateur, profil, peut, chargement: chargementProfil } = useProfil() // utilisateur null = pas connecté
 
   function chargerLivres() {
     return supabase
@@ -67,6 +68,8 @@ export default function Bibliotheque() {
       (l.theme || '').toLowerCase().includes(texte)
     )
   })
+
+  if (!chargementProfil && !peut('bibliotheque')) return <AccesRefuse titre="Bibliothèque du club" />
 
   const total = livres.length
   const nbFiltres = livresFiltres.length

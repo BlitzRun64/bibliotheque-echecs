@@ -5,7 +5,15 @@ import { supabase } from '../supabaseClient'
 import { useProfil } from '../useProfil'
 import IconeDeroulement from './IconeDeroulement'
 import { CATEGORIES, cheminCategorie } from '../config/ressources'
+import { ongletRessource } from '../droits'
 import { MESSAGES_MISE_A_JOUR, verifierMiseAJour } from '../miseAJourPwa'
+import {
+  chargerMaDemandeAdhesion,
+  demanderAdhesion,
+  listerDemandesAdhesion,
+  messageErreur,
+  traiterAdhesion,
+} from '../services/roles'
 
 // Étapes de la cloche de messagerie : 0 = état normal ; après un clic sans rien de nouveau,
 // les étapes suivantes défilent toutes les 5 s et la dernière reste affichée jusqu'au
@@ -18,10 +26,22 @@ const ETAPES_CLOCHE = [
   { src: '/image/Boutons/Messagerie/cloche-planche.png', position: '0 100%' },
 ]
 
+// Libellé de la première ligne du menu du compte (son statut).
+const TITRES_STATUT = { admin: 'Admin', president: 'Président' }
+
 export default function Navbar() {
-  const { utilisateur, profil, estAdmin, chargement: chargementProfil } = useProfil()
+  const { utilisateur, profil, role, gereMembres, peut, chargement: chargementProfil, recharger, actualisation } = useProfil()
+  const peutAdministrer = peut('administrer', 'ecriture')
+  const idUtilisateur = utilisateur?.id ?? null
   const [demandes, setDemandes] = useState([])
   const [notifications, setNotifications] = useState([])
+  // Demandes d'adhésion en attente (admin et présidents) et état de sa propre demande (comptes sans statut).
+  const [demandesAdhesion, setDemandesAdhesion] = useState([])
+  const [erreurAdhesions, setErreurAdhesions] = useState('')
+  const [maDemande, setMaDemande] = useState(null)
+  const [confirmationAdhesion, setConfirmationAdhesion] = useState(false)
+  const [envoiAdhesion, setEnvoiAdhesion] = useState(false)
+  const [messageAdhesion, setMessageAdhesion] = useState('')
   const [menuDemandesOuvert, setMenuDemandesOuvert] = useState(false)
   const [menuProfilOuvert, setMenuProfilOuvert] = useState(false)
   const [menuMobileOuvert, setMenuMobileOuvert] = useState(false)
@@ -65,14 +85,28 @@ export default function Navbar() {
   }
 
   const chargerNotifications = useCallback(() => {
-    if (!utilisateur) return Promise.resolve()
-    const requete = estAdmin
-      ? supabase.from('notifications').select('*').eq('destinataire_admin', true).eq('lue', false)
-      : supabase.from('notifications').select('*').eq('destinataire_id', utilisateur.id).eq('lue', false)
+    if (!idUtilisateur) return Promise.resolve()
+    // Qui administre reçoit aussi les notifications « admin » (en plus des siennes).
+    const requete = peutAdministrer
+      ? supabase.from('notifications').select('*').or(`destinataire_admin.eq.true,destinataire_id.eq.${idUtilisateur}`).eq('lue', false)
+      : supabase.from('notifications').select('*').eq('destinataire_id', idUtilisateur).eq('lue', false)
     return requete
       .order('created_at', { ascending: false })
       .then(({ data }) => setNotifications(data || []))
-  }, [utilisateur, estAdmin])
+  }, [idUtilisateur, peutAdministrer])
+
+  const chargerAdhesions = useCallback(() => {
+    if (!gereMembres) return Promise.resolve()
+    return listerDemandesAdhesion().then(({ data, error }) => {
+      if (error) console.warn("Demandes d'adhésion non chargées :", error.message)
+      setDemandesAdhesion((data || []).filter((d) => d.statut === 'en_attente'))
+    })
+  }, [gereMembres])
+
+  const chargerMaDemande = useCallback(() => {
+    if (!idUtilisateur || role !== 'connecte') return Promise.resolve()
+    return chargerMaDemandeAdhesion().then(({ data, error }) => setMaDemande(error ? null : (data ?? null)))
+  }, [idUtilisateur, role])
 
   useEffect(() => {
     chargerPlaylist()
@@ -80,9 +114,18 @@ export default function Navbar() {
 
   useEffect(() => {
     if (!profil) return
-    if (estAdmin) chargerDemandes()
+    if (peutAdministrer) chargerDemandes()
     chargerNotifications()
-  }, [profil, estAdmin, chargerNotifications])
+  }, [profil, peutAdministrer, chargerNotifications])
+
+  // « actualisation » : rechargé aussi après une réponse donnée ici ou sur la page Membres.
+  useEffect(() => {
+    chargerAdhesions()
+  }, [chargerAdhesions, actualisation])
+
+  useEffect(() => {
+    chargerMaDemande()
+  }, [chargerMaDemande])
 
   useEffect(() => {
     function gererClicExterieur(e) {
@@ -99,7 +142,10 @@ export default function Navbar() {
 
   useEffect(() => () => clearTimeout(minuterieCloche.current), [])
 
-  const nbMessages = demandes.length + notifications.length
+  // Les listes ne s'affichent que si le statut actuel y donne droit (utile après un changement de compte).
+  const demandesVisibles = peutAdministrer ? demandes : []
+  const adhesionsVisibles = gereMembres ? demandesAdhesion : []
+  const nbMessages = demandesVisibles.length + adhesionsVisibles.length + notifications.length
   // Dès qu'un message arrive, la cloche revient à l'état normal.
   const etapeAffichee = nbMessages > 0 ? 0 : etapeCloche
 
@@ -143,6 +189,29 @@ export default function Navbar() {
     setVerificationEnCours(false)
   }
 
+  // ----- Adhésion au club -----
+
+  async function repondreAdhesion(demande, accepter) {
+    setErreurAdhesions('')
+    const { error } = await traiterAdhesion(demande.id, accepter)
+    if (error) setErreurAdhesions(messageErreur(error))
+    recharger()
+  }
+
+  async function envoyerAdhesion() {
+    setEnvoiAdhesion(true)
+    setMessageAdhesion('')
+    const { error } = await demanderAdhesion()
+    setEnvoiAdhesion(false)
+    setConfirmationAdhesion(false)
+    if (error) {
+      setMessageAdhesion(messageErreur(error))
+      chargerMaDemande()
+      return
+    }
+    setMaDemande('en_attente')
+  }
+
   // ----- Musique -----
 
   function lancerMusique() {
@@ -177,28 +246,27 @@ export default function Navbar() {
     }
   }, [IndexMorceau, musiqueActive])
 
-  // ----- Onglets -----
+  // ----- Onglets (affichés selon les droits du statut, voir src/droits.js) -----
 
-  const sousMenuRessources = CATEGORIES.map((categorie) => ({
+  const sousMenuRessources = CATEGORIES.filter((categorie) => peut(ongletRessource(categorie.id))).map((categorie) => ({
     label: categorie.libelle,
     to: cheminCategorie(categorie.id),
     couleur: categorie.couleur,
   }))
 
   const onglets = [
-    { label: 'Bibliothèque', to: '/' },
-    { label: 'Tournois', to: '/tournois' },
-    { label: 'Ressources', to: '/ressources', sousMenu: sousMenuRessources },
-    { label: 'Événements', to: '/horloge' },
+    peut('bibliotheque') && { label: 'Bibliothèque', to: '/' },
+    peut('tournois') && { label: 'Tournois', to: '/tournois' },
+    sousMenuRessources.length > 0 && { label: 'Ressources', to: '/ressources', sousMenu: sousMenuRessources },
+    peut('evenements') && { label: 'Événements', to: '/horloge' },
     { label: "Installer l'app", to: '/installation' },
-    // Onglets réservés aux administrateurs.
-    ...(estAdmin
-      ? [
-          { label: 'Administrer', to: '/admin' },
-          { label: 'Plan_De_Table', to: '/Plan_De_Table/Plan_De_Table' },
-        ]
-      : []),
-  ]
+    peutAdministrer && { label: 'Administrer', to: '/admin' },
+    peut('plan_de_table', 'ecriture') && { label: 'Plan_De_Table', to: '/Plan_De_Table/Plan_De_Table' },
+    // Réglage des droits de chaque statut : administrateurs seulement.
+    role === 'admin' && { label: 'Droits', to: '/droits' },
+  ].filter(Boolean)
+
+  const classeItemMenu = 'block w-full text-left px-4 py-2 text-sm hover:bg-surface-alt'
 
   return (
     <>
@@ -318,16 +386,34 @@ export default function Navbar() {
                   className="block h-6 w-6 object-cover [image-rendering:pixelated]"
                   style={{ objectPosition: ETAPES_CLOCHE[etapeAffichee].position }}
                 />
-                {(demandes.length + notifications.length) > 0 && (
+                {nbMessages > 0 && (
                   <span className="absolute -top-2 -right-2 bg-danger text-text-inverse text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                    {demandes.length + notifications.length}
+                    {nbMessages}
                   </span>
                 )}
               </button>
 
               {menuDemandesOuvert && (
-                <div className="fixed sm:absolute left-1/2 sm:left-auto right-auto sm:right-0 -translate-x-1/2 sm:translate-x-0 top-16 sm:top-auto sm:mt-2 w-[90vw] sm:w-72 bg-surface text-text border border-secondary-light rounded-lg shadow-carte-survol max-h-72 overflow-y-auto z-50">
-                  {estAdmin && demandes.map((d) => (
+                <div className="fixed sm:absolute left-1/2 sm:left-auto right-auto sm:right-0 -translate-x-1/2 sm:translate-x-0 top-16 sm:top-auto sm:mt-2 w-[90vw] sm:w-72 bg-surface text-text border border-secondary-light rounded-lg shadow-carte-survol max-h-80 overflow-y-auto z-50">
+                  {adhesionsVisibles.map((d) => (
+                    <div key={`adhesion-${d.id}`} className="p-3 border-b border-secondary-light/40 text-sm">
+                      <p>
+                        <strong>{d.nom || 'Un compte'}</strong> demande à devenir membre du club
+                      </p>
+                      <div className="mt-2 flex gap-2">
+                        <button type="button" onClick={() => repondreAdhesion(d, true)} className="btn btn-primary btn-sm">
+                          Accepter
+                        </button>
+                        <button type="button" onClick={() => repondreAdhesion(d, false)} className="btn btn-danger btn-sm">
+                          Refuser
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {erreurAdhesions && (
+                    <p role="alert" className="p-3 text-sm text-danger border-b border-secondary-light/40">{erreurAdhesions}</p>
+                  )}
+                  {demandesVisibles.map((d) => (
                     <div key={d.id} className="p-3 border-b border-secondary-light/40 text-sm">
                       <strong>{d.nom_demandeur}</strong> veut emprunter <em>{d.livres?.titre}</em>
                     </div>
@@ -335,12 +421,17 @@ export default function Navbar() {
                   {notifications.map((n) => (
                     <div key={n.id} className="p-3 border-b border-secondary-light/40 text-sm">{n.message}</div>
                   ))}
-                  {demandes.length === 0 && notifications.length === 0 && (
+                  {nbMessages === 0 && (
                     <p className="text-sm text-text-muted p-3">Rien de nouveau</p>
                   )}
-                  {estAdmin && (
+                  {gereMembres && (
+                    <Link to="/membres" onClick={() => setMenuDemandesOuvert(false)} className="block text-center text-primary text-sm p-2 hover:bg-surface-alt">
+                      Gérer les membres →
+                    </Link>
+                  )}
+                  {peutAdministrer && (
                     <Link to="/admin" onClick={() => setMenuDemandesOuvert(false)} className="block text-center text-primary text-sm p-2 hover:bg-surface-alt">
-                      Gérer les demandes →
+                      Gérer les demandes d'emprunt →
                     </Link>
                   )}
                 </div>
@@ -360,19 +451,67 @@ export default function Navbar() {
                 <span aria-hidden="true" className="icone-profil" />
               </button>
               {menuProfilOuvert && (
-                <div className="absolute right-0 mt-2 w-60 bg-surface text-text border border-secondary-light rounded-lg shadow-carte-survol z-50 overflow-hidden">
+                <div className="absolute right-0 mt-2 w-64 bg-surface text-text border border-secondary-light rounded-lg shadow-carte-survol z-50 overflow-hidden">
+                  {/* Statut du compte */}
                   <Link
-                    to={estAdmin ? '/admin' : '/profil'}
+                    to={peutAdministrer ? '/admin' : '/profil'}
                     onClick={() => setMenuProfilOuvert(false)}
-                    className="block px-4 py-2 text-sm hover:bg-surface-alt"
+                    className={classeItemMenu}
                   >
-                    {estAdmin ? 'Admin' : 'Mon profil'}
+                    {TITRES_STATUT[role] ?? 'Mon profil'}
+                    {role === 'membre' && <span className="block text-xs text-text-muted">Membre du club</span>}
                   </Link>
+
+                  {/* Admin et présidents : ajouter / retirer des membres, nommer présidents et admins */}
+                  {gereMembres && (
+                    <Link to="/membres" onClick={() => setMenuProfilOuvert(false)} className={`${classeItemMenu} flex items-center justify-between gap-2`}>
+                      Gérer les membres
+                      {adhesionsVisibles.length > 0 && (
+                        <span className="bg-danger text-text-inverse text-xs rounded-full min-w-5 h-5 px-1 flex items-center justify-center">
+                          {adhesionsVisibles.length}
+                        </span>
+                      )}
+                    </Link>
+                  )}
+
+                  {/* Comptes sans statut : une seule demande d'adhésion par compte */}
+                  {role === 'connecte' && (
+                    maDemande === 'en_attente' ? (
+                      <p className="px-4 py-2 text-sm text-text-muted">Demande d'adhésion envoyée, en attente de réponse</p>
+                    ) : maDemande ? (
+                      <p className="px-4 py-2 text-sm text-text-muted">
+                        {maDemande === 'refusee' ? "Demande d'adhésion refusée" : "Demande d'adhésion déjà traitée"}
+                      </p>
+                    ) : confirmationAdhesion ? (
+                      <div className="px-4 py-2 text-sm">
+                        <p className="mb-2">Demander à devenir membre du club ?</p>
+                        <p className="mb-2 text-xs text-text-muted">
+                          Les responsables du club recevront ta demande. Une seule demande possible par compte.
+                        </p>
+                        <div className="flex gap-2">
+                          <button type="button" onClick={envoyerAdhesion} disabled={envoiAdhesion} className="btn btn-primary btn-sm">
+                            {envoiAdhesion ? 'Envoi…' : 'Envoyer'}
+                          </button>
+                          <button type="button" onClick={() => setConfirmationAdhesion(false)} className="btn btn-ghost btn-sm">
+                            Annuler
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => setConfirmationAdhesion(true)} className={classeItemMenu}>
+                        Devenir membre du club
+                      </button>
+                    )
+                  )}
+                  {messageAdhesion && (
+                    <p role="alert" className="px-4 pb-2 text-xs text-danger">{messageAdhesion}</p>
+                  )}
+
                   <button
                     type="button"
                     onClick={verifierLesMisesAJour}
                     disabled={verificationEnCours}
-                    className="block w-full text-left px-4 py-2 text-sm hover:bg-surface-alt disabled:opacity-60"
+                    className={`${classeItemMenu} disabled:opacity-60`}
                   >
                     {verificationEnCours ? 'Vérification…' : 'Vérifier les mises à jour'}
                   </button>
@@ -382,7 +521,7 @@ export default function Navbar() {
                   <button
                     type="button"
                     onClick={deconnexion}
-                    className="block w-full text-left px-4 py-2 text-sm text-danger hover:bg-surface-alt"
+                    className={`${classeItemMenu} text-danger`}
                   >
                     Déconnexion
                   </button>
