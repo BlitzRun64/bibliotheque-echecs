@@ -6,6 +6,7 @@ import { supabase } from '../supabaseClient'
 import { ContexteProfil } from '../useProfil'
 import { DROITS_PAR_DEFAUT, ROLES_GESTION_MEMBRES, fusionnerDroits, niveauSuffit } from '../droits'
 import { chargerDroits, chargerMonRole } from '../services/roles'
+import { CLE_PREFERENCES, PREFERENCES_PAR_DEFAUT, ecrirePreferences, lirePreferences } from '../preferences'
 
 const ETAT_INITIAL = {
   utilisateur: null,
@@ -78,19 +79,49 @@ export default function ProfilProvider({ children }) {
 
   const recharger = useCallback(() => setVersion((v) => v + 1), [])
 
+  // Préférences de tous les comptes utilisés sur cet appareil (voir src/preferences.js).
+  const [preferences, setPreferences] = useState(lirePreferences)
+  const idCompte = etat.utilisateur?.id ?? null
+
+  // Un réglage changé dans un autre onglet du navigateur s'applique aussi ici.
+  useEffect(() => {
+    function synchroniser(evenement) {
+      if (evenement.key === CLE_PREFERENCES) setPreferences(lirePreferences())
+    }
+    window.addEventListener('storage', synchroniser)
+    return () => window.removeEventListener('storage', synchroniser)
+  }, [])
+
+  const changerPreference = useCallback(
+    (cle, valeurPreference) => {
+      if (!idCompte) return
+      const toutes = lirePreferences()
+      const suivantes = { ...toutes, [idCompte]: { ...toutes[idCompte], [cle]: valeurPreference } }
+      ecrirePreferences(suivantes)
+      setPreferences(suivantes)
+    },
+    [idCompte],
+  )
+
   const valeur = useMemo(() => {
     const { role, droits } = etat
     const peut = (onglet, niveau = 'lecture') => role === 'admin' || niveauSuffit(droits[onglet]?.[role], niveau)
+    const mesPreferences = { ...PREFERENCES_PAR_DEFAUT, ...(idCompte ? preferences[idCompte] : null) }
     return {
       ...etat,
       estAdmin: role === 'admin',
       gereMembres: ROLES_GESTION_MEMBRES.includes(role),
       peut,
+      // Boutons d'ajout, de modification et de suppression d'un onglet : droit d'écriture ET vue
+      // « Modification » choisie dans les préférences. L'accès aux pages, lui, dépend seulement de `peut`.
+      modifiable: (onglet) => mesPreferences.vue === 'edition' && peut(onglet, 'ecriture'),
+      preferences: mesPreferences,
+      changerPreference,
       // Numéro du dernier rechargement : les listes qui en dépendent se rechargent avec lui.
       actualisation: version,
       recharger,
     }
-  }, [etat, recharger, version])
+  }, [etat, recharger, version, idCompte, preferences, changerPreference])
 
   return <ContexteProfil.Provider value={valeur}>{children}</ContexteProfil.Provider>
 }

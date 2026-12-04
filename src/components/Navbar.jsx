@@ -507,6 +507,15 @@ export default function Navbar() {
                     <p role="alert" className="px-4 pb-2 text-xs text-danger">{messageAdhesion}</p>
                   )}
 
+                  <Link
+                    to="/preferences/affichage"
+                    onClick={() => setMenuProfilOuvert(false)}
+                    className={`${classeItemMenu} flex items-center gap-2`}
+                  >
+                    <span aria-hidden="true">⚙</span>
+                    Préférences
+                  </Link>
+
                   <button
                     type="button"
                     onClick={verifierLesMisesAJour}

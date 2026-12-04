@@ -71,8 +71,9 @@ function FormulaireNom({ initial = '', libelle, onValider, onAnnuler }) {
 
 /** @param {{ categorie: import('../config/ressources').ConfigCategorie }} props */
 export default function SectionRessource({ categorie }) {
-  const { peut, chargement: chargementProfil } = useProfil()
-  const peutModifier = peut(ongletRessource(categorie.id), 'ecriture')
+  const { peut, modifiable, chargement: chargementProfil } = useProfil()
+  // Droit d'écriture et vue « Modification » (Préférences > Affichage).
+  const peutModifier = modifiable(ongletRessource(categorie.id))
   const [ressources, setRessources] = useState([])
   const [dossiers, setDossiers] = useState([])
   const [chargement, setChargement] = useState(true)

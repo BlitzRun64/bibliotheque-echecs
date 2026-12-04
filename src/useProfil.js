@@ -10,6 +10,9 @@ export const ContexteProfil = createContext(null)
  *   utilisateur: object | null, profil: object | null,
  *   role: import('./droits').Role, estAdmin: boolean, gereMembres: boolean,
  *   peut: (onglet: string, niveau?: 'lecture' | 'ecriture') => boolean,
+ *   modifiable: (onglet: string) => boolean,
+ *   preferences: { vue: 'normale' | 'edition' },
+ *   changerPreference: (cle: string, valeur: string) => void,
  *   droits: Record<string, Record<string, import('./droits').Niveau>>,
  *   chargement: boolean, recharger: () => void, actualisation: number,
  * }}

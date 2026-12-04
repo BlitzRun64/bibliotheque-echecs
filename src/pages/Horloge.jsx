@@ -134,11 +134,12 @@ function SectionEvenement({ evenement, peutModifier, onModifier, onSupprimer }) 
 }
 
 export default function Horloge() {
-  const { peut, chargement: chargementProfil } = useProfil()
+  const { peut, modifiable, chargement: chargementProfil } = useProfil()
   const [evenements, setEvenements] = useState([])
   const [chargement, setChargement] = useState(true)
   const [ajoutOuvert, setAjoutOuvert] = useState(false)
-  const peutModifier = peut('evenements', 'ecriture')
+  // Droit d'écriture et vue « Modification » (Préférences > Affichage).
+  const peutModifier = modifiable('evenements')
 
   useEffect(() => {
     chargerEvenements()

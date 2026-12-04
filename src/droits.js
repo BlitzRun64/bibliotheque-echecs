@@ -55,6 +55,14 @@ export const ONGLETS_DROITS = [
   { id: 'plan_de_table', libelle: 'Plan de table', niveaux: ACCES, aide: 'Onglet visible et utilisable' },
 ]
 
+/**
+ * Onglets où l'écriture ajoute des boutons d'ajout, de modification et de suppression
+ * (masqués en vue « Normale », voir la page Préférences). Les pages de gestion n'en font pas partie.
+ */
+export const ONGLETS_AVEC_EDITION = ONGLETS_DROITS.filter(
+  (o) => o.niveaux.includes('lecture') && o.niveaux.includes('ecriture'),
+).map((o) => o.id)
+
 /** Libellé d'un niveau pour un onglet donné (« Accès » pour les pages de gestion). */
 export function libelleNiveau(onglet, niveau) {
   if (niveau === 'ecriture' && onglet.niveaux.length === 2 && !onglet.niveaux.includes('lecture')) return 'Accès'

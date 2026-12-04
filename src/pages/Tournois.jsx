@@ -395,8 +395,9 @@ function SectionRegion({ region, liens, children }) {
 export default function Tournois() {
   const [liens, setLiens] = useState([])
   const [sectionOuverte, setSectionOuverte] = useState(null)
-  const { peut, chargement: chargementProfil } = useProfil()
-  const peutModifier = peut('tournois', 'ecriture')
+  const { peut, modifiable, chargement: chargementProfil } = useProfil()
+  // Droit d'écriture et vue « Modification » (Préférences > Affichage).
+  const peutModifier = modifiable('tournois')
 
   function chargerLiens() {
     return supabase

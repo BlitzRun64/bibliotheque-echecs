@@ -19,6 +19,7 @@ import Horloge from './pages/Horloge'
 import MentionsLegales from './pages/MentionsLegales'
 import GestionMembres from './pages/GestionMembres'
 import DroitsOnglets from './pages/DroitsOnglets'
+import Preferences from './pages/Preferences'
 import PiedDePage from './components/PiedDePage'
 import { ROLES_GESTION_MEMBRES } from './droits'
 
@@ -31,6 +32,7 @@ export default function App() {
         <Routes>
           <Route path="/inscription" element={<Inscription />} />
           <Route path="/profil" element={<Profil />} />
+          <Route path="/preferences/:onglet?" element={<Preferences />} />
           <Route path="/" element={<Bibliotheque />} />
           <Route path="/login" element={<Login />} />
           <Route path="/mot-de-passe-oublie" element={<MotDePasseOublie />} />
