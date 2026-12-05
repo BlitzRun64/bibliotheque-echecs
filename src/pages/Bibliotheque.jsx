@@ -1,12 +1,32 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import BandeauTitre from '../components/BandeauTitre'
 import { useProfil } from '../useProfil'
 import AccesRefuse from '../components/AccesRefuse'
 
+// Catégories du tag de recherche rapide. Le thème des livres est un texte libre
+// (« Ouverture Sicilienne », « Tactic Stratégie »…) : un livre entre dans une catégorie
+// si son thème contient l'une des `racines`, sans tenir compte des accents ni des
+// majuscules. Les racines couvrent aussi les fautes de frappe présentes dans la base
+// (« Ouvertue », « Srategie », « Pshychologie »).
+// Parties et Psychologie commencent toutes deux par P : Psychologie prend Ψ (psi).
+const CATEGORIES_LIVRES = [
+  { id: 'parties', libelle: 'Parties', lettre: 'P', racines: ['partie'] },
+  { id: 'ouverture', libelle: 'Ouverture', lettre: 'O', racines: ['ouvert'] },
+  { id: 'finales', libelle: 'Finales', lettre: 'F', racines: ['finale'] },
+  { id: 'strategie', libelle: 'Stratégie', lettre: 'S', racines: ['strateg', 'srateg'] },
+  { id: 'tactique', libelle: 'Tactique', lettre: 'T', racines: ['tacti'] },
+  { id: 'psychologie', libelle: 'Psychologie', lettre: 'Ψ', racines: ['psycho', 'pshycho'] },
+]
+
+const sansAccents = (texte) => (texte || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
 export default function Bibliotheque() {
   const [livres, setLivres] = useState([])
   const [recherche, setRecherche] = useState('')
+  const [categorieId, setCategorieId] = useState(null)
+  const [menuCategoriesOuvert, setMenuCategoriesOuvert] = useState(false)
+  const boutonTagRef = useRef(null)
   const [demandesEnAttente, setDemandesEnAttente] = useState([])
   const [demandeEnCours, setDemandeEnCours] = useState(null)
   const [nom, setNom] = useState('')
@@ -36,6 +56,27 @@ export default function Bibliotheque() {
     return () => window.removeEventListener('keydown', onKey)
   }, [imageAgrandie])
 
+  useEffect(() => {
+    if (!menuCategoriesOuvert) return
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      setMenuCategoriesOuvert(false)
+      boutonTagRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuCategoriesOuvert])
+
+  function fermerMenuCategories() {
+    setMenuCategoriesOuvert(false)
+    boutonTagRef.current?.focus()
+  }
+
+  function choisirCategorie(id) {
+    setCategorieId(id)
+    fermerMenuCategories()
+  }
+
   async function envoyerDemande(livreId) {
     const nomFinal = utilisateur ? profil?.nom : nom.trim()
     const emailFinal = utilisateur ? utilisateur.email : email.trim()
@@ -60,13 +101,18 @@ export default function Bibliotheque() {
     }
   }
 
+  const categorie = CATEGORIES_LIVRES.find((c) => c.id === categorieId) || null
+
   const livresFiltres = livres.filter((l) => {
     const texte = recherche.toLowerCase()
-    return (
+    const correspondRecherche =
       l.titre.toLowerCase().includes(texte) ||
       l.auteur.toLowerCase().includes(texte) ||
       (l.theme || '').toLowerCase().includes(texte)
-    )
+    if (!correspondRecherche) return false
+    if (!categorie) return true
+    const theme = sansAccents(l.theme)
+    return categorie.racines.some((racine) => theme.includes(racine))
   })
 
   if (!chargementProfil && !peut('bibliotheque')) return <AccesRefuse titre="Bibliothèque du club" />
@@ -93,11 +139,77 @@ export default function Bibliotheque() {
             placeholder="Rechercher par titre, auteur ou thème..."
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
-            className="champ pr-20"
+            className="champ pr-28"
           />
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-text-muted pointer-events-none">
-            {nbFiltres}/{total}
-          </span>
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+            <button
+              ref={boutonTagRef}
+              type="button"
+              onClick={() => setMenuCategoriesOuvert((ouvert) => !ouvert)}
+              aria-haspopup="dialog"
+              aria-expanded={menuCategoriesOuvert}
+              aria-label={categorie ? `Catégorie : ${categorie.libelle} (changer)` : 'Filtrer par catégorie'}
+              title={categorie ? categorie.libelle : 'Filtrer par catégorie'}
+              className={`w-7 h-7 rounded-md flex items-center justify-center text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                categorie
+                  ? 'bg-primary text-text-inverse hover:bg-primary-light'
+                  : 'border border-dashed border-secondary-light text-text-muted hover:border-primary hover:text-primary'
+              }`}
+            >
+              {categorie ? categorie.lettre : (
+                <svg viewBox="0 0 24 24" aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" />
+                  <circle cx="7.5" cy="7.5" r="1.5" />
+                </svg>
+              )}
+            </button>
+            <span className="text-sm text-text-muted pointer-events-none tabular-nums">
+              {nbFiltres}/{total}
+            </span>
+          </div>
+
+          {menuCategoriesOuvert && (
+            <>
+              {/* Voile transparent : un clic à côté ferme le menu */}
+              <div className="fixed inset-0 z-10" onClick={fermerMenuCategories} aria-hidden="true" />
+              <div
+                role="dialog"
+                aria-label="Choisir une catégorie"
+                className="absolute right-0 top-full mt-2 z-20 w-60 bg-surface rounded-lg shadow-lg border border-secondary-light p-1"
+              >
+                {CATEGORIES_LIVRES.map((c) => {
+                  const actif = c.id === categorieId
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => choisirCategorie(actif ? null : c.id)}
+                      aria-pressed={actif}
+                      autoFocus={actif || (!categorie && c === CATEGORIES_LIVRES[0])}
+                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm text-left text-text hover:bg-surface-alt focus-visible:outline-2 focus-visible:outline-primary ${actif ? 'bg-primary/10 font-semibold' : ''}`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`w-6 h-6 rounded flex items-center justify-center text-xs font-bold ${actif ? 'bg-primary text-text-inverse' : 'bg-primary/10 text-primary'}`}
+                      >
+                        {c.lettre}
+                      </span>
+                      {c.libelle}
+                    </button>
+                  )
+                })}
+                {categorie && (
+                  <button
+                    type="button"
+                    onClick={() => choisirCategorie(null)}
+                    className="w-full mt-1 border-t border-surface-alt px-3 py-2 text-sm text-left text-text-muted hover:text-danger focus-visible:outline-2 focus-visible:outline-primary"
+                  >
+                    ✕ Retirer le filtre
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         {message && (
