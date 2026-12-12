@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom'
 
-// Pages sans pied de page (choix d'affichage : la page de connexion reste épurée).
-const PAGES_SANS_PIED = ['/login']
+// Pages sans pied de page (choix d'affichage : connexion et réinitialisation restent épurées).
+const PAGES_SANS_PIED = ['/login', '/reinitialiser-mdp']
 
 // Pied de page discret : accès aux mentions légales (obligation LCEN / RGPD).
 export default function PiedDePage() {
